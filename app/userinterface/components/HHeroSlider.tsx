@@ -67,7 +67,7 @@ export default function HeroSlider({ heroSections, attributes }: HeroSliderProps
 
             <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/30 to-transparent" />
 
-            <div className="absolute inset-0 flex items-center">
+            <div className="absolute inset-0 flex items-end pb-24 md:pb-28">
               <div className="max-w-[1400px] mx-auto w-full px-6 md:px-12">
                 <div className="max-w-3xl">
                   <div
@@ -82,35 +82,23 @@ export default function HeroSlider({ heroSections, attributes }: HeroSliderProps
                   </div>
 
                   <h2
-                    className={`text-5xl md:text-8xl font-black text-white tracking-tighter leading-[0.9] uppercase mb-6 transition-all duration-1000 delay-500 ${
+                    className={`text-[28px] sm:text-4xl md:text-6xl font-black text-white tracking-tighter leading-[0.95] uppercase mb-4 md:mb-5 transition-all duration-1000 delay-500 ${
                       index === currentSlide ? "translate-x-0 opacity-100" : "-translate-x-10 opacity-0"
                     }`}
                   >
-                    {hero.title.split(" ")[0]} <br />
-                    <span className="text-transparent" style={{ WebkitTextStroke: "1px rgba(255,255,255,0.4)" }}>
+                    <span className="block whitespace-nowrap">{hero.title.split(" ")[0]}</span>
+                    <span className="block whitespace-nowrap text-transparent" style={{ WebkitTextStroke: "1px rgba(255,255,255,0.4)" }}>
                       {hero.title.split(" ").slice(1).join(" ")}
                     </span>
                   </h2>
 
                   <p
-                    className={`text-white/50 text-sm md:text-base font-medium leading-relaxed max-w-sm mb-10 transition-all duration-700 delay-700 ${
+                    className={`text-white/50 text-sm md:text-base font-medium leading-relaxed max-w-sm transition-all duration-700 delay-700 ${
                       index === currentSlide ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
                     }`}
                   >
                     {hero.description}
                   </p>
-
-                  <div
-                    className={`transition-all duration-700 delay-1000 ${
-                      index === currentSlide ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
-                    }`}
-                  >
-                    <Link prefetch={false} href={getHeroHref(hero)} className="group flex items-center gap-4 w-fit">
-                      <div className="px-8 py-4 bg-white text-black rounded-full text-[10px] font-black uppercase tracking-widest group-hover:bg-orange-600 group-hover:text-white transition-all shadow-xl">
-                        {hero.lifestyle_tag ? "View Products" : hero.button_text || "Shop Now"}
-                      </div>
-                    </Link>
-                  </div>
                 </div>
               </div>
             </div>
@@ -118,23 +106,25 @@ export default function HeroSlider({ heroSections, attributes }: HeroSliderProps
         ))}
 
         {heroSections.length > 0 && (
-          <div className="absolute bottom-0 left-0 w-full z-30 flex justify-between items-center px-6 md:px-12 py-8 bg-gradient-to-t from-black/50 to-transparent">
+          <div className="absolute bottom-0 left-0 w-full z-30 flex items-center gap-5 md:gap-8 px-6 md:px-12 py-6 md:py-8 bg-gradient-to-t from-black/50 to-transparent">
             <div className="flex items-center gap-2">
               {heroSections.map((_, idx) => (
                 <button key={idx} onClick={() => setCurrentSlide(idx)} className="group py-2">
                   <div
                     className={`h-[3px] transition-all duration-500 rounded-full ${
-                      idx === currentSlide ? "w-16 bg-orange-600" : "w-6 bg-white/20 group-hover:bg-white/40"
+                      idx === currentSlide ? "w-10 md:w-16 bg-orange-600" : "w-5 md:w-6 bg-white/20 group-hover:bg-white/40"
                     }`}
                   />
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-4 font-mono text-[10px] tracking-[0.3em] text-white/40">
-              <span className="text-white">0{currentSlide + 1}</span>
-              <div className="w-8 h-px bg-white/20" />
-              <span>0{heroSections.length}</span>
-            </div>
+            {heroSections[currentSlide] && (
+              <Link prefetch={false} href={getHeroHref(heroSections[currentSlide])} className="group w-fit shrink-0">
+                <div className="px-6 md:px-8 py-3 md:py-4 bg-white text-black rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap group-hover:bg-orange-600 group-hover:text-white transition-all shadow-xl">
+                  {heroSections[currentSlide].lifestyle_tag ? "View Products" : heroSections[currentSlide].button_text || "Shop Now"}
+                </div>
+              </Link>
+            )}
           </div>
         )}
       </div>
