@@ -106,6 +106,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     const password = String(body.password ?? "");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Unable to validate email address: invalid format");
     if (password.length < MIN_PASSWORD_LENGTH) return fail(`Password should be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    if (await tooManyAttempts("signup", email, ip)) return fail(TOO_MANY_ATTEMPTS, 429);
+    await recordFailure("signup", email, ip);
     if (await findUserByEmail(email)) return fail("User already registered", 422);
 
     const metadata = typeof body.data === "object" && body.data !== null ? body.data : {};

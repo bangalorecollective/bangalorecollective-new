@@ -1,6 +1,6 @@
 "use client";
 
-import { ShoppingCart, User, Heart, ChevronDown, LogOut, Package, ChevronRight, Menu, X, Search, Sun, Moon, Download } from "lucide-react";
+import { ShoppingCart, Heart, ChevronDown, LogOut, Package, ChevronRight, Menu, X, Search, Sun, Moon, Download } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
@@ -12,6 +12,13 @@ const supabase = createClient();
 
 const PLAYSTORE_URL = "https://play.google.com/store/apps/details?id=com.banglorecolletive.app";
 const APP_INSTALLED_STORAGE_KEY = "bc_app_installed";
+
+function getAccountInitials(email: string, fullName: string) {
+  const name = fullName.trim() || email.split("@")[0] || "";
+  const parts = name.split(/[\s._-]+/).filter(Boolean);
+  if (parts.length > 1) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  return Array.from(name).slice(0, 2).join("").toUpperCase() || "U";
+}
 
 // Detects whether this page is currently being viewed INSIDE your Android
 // app's WebView, so people who already have the app never see a popup
@@ -63,6 +70,7 @@ export default function Header() {
   const router = useRouter();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [userEmail, setUserEmail] = useState("");
+  const [userFullName, setUserFullName] = useState("");
   const [cartCount, setCartCount] = useState(0);
   const [banner, setBanner] = useState<any>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -298,6 +306,8 @@ useEffect(() => {
 
       if (data.session?.user?.email) {
         setUserEmail(data.session.user.email);
+        const fullName = data.session.user.user_metadata?.full_name ?? data.session.user.user_metadata?.name;
+        setUserFullName(typeof fullName === "string" ? fullName : "");
       }
     };
     checkSession();
@@ -308,8 +318,11 @@ useEffect(() => {
 
         if (session?.user?.email) {
           setUserEmail(session.user.email);
+          const fullName = session.user.user_metadata?.full_name ?? session.user.user_metadata?.name;
+          setUserFullName(typeof fullName === "string" ? fullName : "");
         } else {
           setUserEmail("");
+          setUserFullName("");
         }
       }
     );
@@ -434,7 +447,7 @@ useEffect(() => {
             <Image src="/logowhite.png" alt="Logo" width={160} height={50} className="h-12 w-auto object-contain brightness-0 dark:invert transition-all" />
           </Link>
 
-          <nav className="flex items-center gap-0.5">
+          <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <Link prefetch={false}
               href="/userinterface/home"
               className="px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
@@ -576,7 +589,7 @@ useEffect(() => {
             </div>
           </nav>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {mounted && (
               <button
                 onClick={toggleTheme}
@@ -630,9 +643,11 @@ useEffect(() => {
 
                 <button
                   onClick={() => setDropdownOpen(!dropdownOpen)}
-                  className="w-10 h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-800/50 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 transition-all shadow-sm"
+                  aria-label="Open account menu"
+                  title={userEmail || "Account"}
+                  className="w-10 h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-800/50 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 transition-all shadow-sm text-[11px] font-black tracking-wide text-slate-800 dark:text-slate-100"
                 >
-                  <User size={18} className="text-slate-800 dark:text-slate-200" />
+                  {getAccountInitials(userEmail, userFullName)}
                 </button>
 
                 {dropdownOpen && (
