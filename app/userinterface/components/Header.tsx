@@ -632,15 +632,6 @@ useEffect(() => {
               </button>
             ) : (
               <div className="relative flex items-center gap-2 pl-1" ref={dropdownRef}>
-                <div className="hidden xl:flex flex-col text-right">
-                  <span className="text-[9px] uppercase tracking-[0.1em] text-slate-500 dark:text-slate-400 font-bold">
-                    Account
-                  </span>
-                  <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 max-w-[100px] truncate">
-                    {userEmail.split('@')[0]}
-                  </span>
-                </div>
-
                 <button
                   onClick={() => setDropdownOpen(!dropdownOpen)}
                   aria-label="Open account menu"
@@ -652,6 +643,14 @@ useEffect(() => {
 
                 {dropdownOpen && (
                   <div className="absolute right-0 top-12 w-48 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-2xl rounded-xl py-1.5 z-[60]">
+                    <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+                      <p className="text-[12px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                        {userFullName.trim() || userEmail.split("@")[0]}
+                      </p>
+                      <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                        {userEmail}
+                      </p>
+                    </div>
                     <Link prefetch={false}
                       href="/userinterface/order"
                       onClick={() => setDropdownOpen(false)}
