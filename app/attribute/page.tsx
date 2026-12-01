@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/db/client";
+import { refreshStorefrontCache } from "@/lib/storefront-cache";
 import toast, { Toaster } from "react-hot-toast";
 import { 
   Trash2, 
@@ -64,6 +65,7 @@ export default function LifestyleAttributes() {
         type 
       });
       if (error) throw error;
+      if (type === "lifestyle_tag") await refreshStorefrontCache();
       
       setInputs({ ...inputs, [type]: "" });
       toast.success(`${type} added`);
@@ -76,16 +78,31 @@ export default function LifestyleAttributes() {
   const updateAttribute = async (id: number) => {
     if (!editValue.trim()) return toast.error("Value cannot be empty");
     try {
+      const currentAttribute = attributes.find((attribute) => attribute.id === id);
       const { error } = await supabase
         .from("attributes")
         .update({ name: editValue.trim() })
         .eq("id", id);
       if (error) throw error;
+      const oldName = currentAttribute?.name;
+      if (currentAttribute?.type === "lifestyle_tag" && oldName && oldName !== editValue.trim()) {
+        const { error: heroError } = await supabase
+          .from("hero_section")
+          .update({ lifestyle_tag: editValue.trim() })
+          .eq("lifestyle_tag", oldName);
+        if (heroError) {
+          await refreshStorefrontCache();
+          throw new Error(`Tag name saved, but linked banners could not be updated: ${heroError.message}`);
+        }
+      }
+      if (currentAttribute?.type === "lifestyle_tag") {
+        await refreshStorefrontCache();
+      }
       toast.success("Updated successfully");
       setEditingId(null);
       fetchAttributes();
-    } catch (err: any) {
-      toast.error("Update failed");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Update failed");
     }
   };
 
@@ -93,6 +110,17 @@ const deleteAttribute = async (attr: Attribute) => {
     try {
       const { error } = await supabase.from("attributes").delete().eq("id", attr.id);
       if (error) throw error;
+      if (attr.type === "lifestyle_tag") {
+        const { error: heroError } = await supabase
+          .from("hero_section")
+          .update({ lifestyle_tag: "" })
+          .eq("lifestyle_tag", attr.name);
+        if (heroError) {
+          await refreshStorefrontCache();
+          throw new Error(`Tag deleted, but linked banners could not be cleared: ${heroError.message}`);
+        }
+        await refreshStorefrontCache();
+      }
       setAttributes(attributes.filter(a => a.id !== attr.id));
       toast.success("Removed");
     } catch (err: any) {

@@ -48,7 +48,7 @@ const getHomeData = unstable_cache(
     return results.map((r) => r.data);
   },
   ["home-page-data"],
-  { revalidate: 300 }
+  { revalidate: 300, tags: ["home-page-data"] }
 );
 
 export default async function HomePage() {

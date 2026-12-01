@@ -25,7 +25,7 @@ const getFilterChrome = unstable_cache(
     };
   },
   ["products-filter-chrome"],
-  { revalidate: 3600 } // Brands, categories and tags can take up to an hour to update.
+  { revalidate: 3600, tags: ["products-filter-chrome"] } // Invalidated immediately after admin edits.
 );
 
 async function fetchProducts({
@@ -65,8 +65,11 @@ export default async function ProductsPage({
 }) {
   const params = await searchParams;
 
-  const categoryId = params.category_id ? Number(params.category_id) : null;
-  const brandId = params.brand_id ? Number(params.brand_id) : null;
+  const categoryParam = params.cat ?? params.category_id;
+  const brandParam = params.brand ?? params.brand_id;
+  const lifestyleParam = typeof params.lifestyle === "string" ? Number(params.lifestyle) : null;
+  const categoryId = typeof categoryParam === "string" ? Number(categoryParam) : null;
+  const brandId = typeof brandParam === "string" ? Number(brandParam) : null;
   const tagParam = typeof params.tag === "string" ? params.tag : null;
   const page = params.page ? Number(params.page) : 1;
 
@@ -75,15 +78,18 @@ export default async function ProductsPage({
 
   let brands, categories, lifestyleTags, initialProducts, count, resolvedTagId: number | null;
 
-  if (tagParam) {
-    // Tag needs to be resolved to an id before we can filter products —
-    // this is the only case that has to be sequential.
+  if (tagParam || (lifestyleParam !== null && Number.isFinite(lifestyleParam))) {
+    // Load tag metadata when a name needs resolving; numeric IDs can be filtered directly.
     const chrome = await chromePromise;
     brands = chrome.brands;
     categories = chrome.categories;
     lifestyleTags = chrome.lifestyleTags;
     resolvedTagId =
-      lifestyleTags.find((t: any) => t.name.toLowerCase() === tagParam.toLowerCase())?.id ?? null;
+      lifestyleParam !== null && Number.isFinite(lifestyleParam)
+        ? lifestyleParam
+        : lifestyleTags.find(
+            (tag: { id: number; name: string }) => tag.name.toLowerCase() === tagParam?.toLowerCase()
+          )?.id ?? null;
 
     const result = await fetchProducts({ categoryId, brandId, lifestyleTagId: resolvedTagId, page });
     initialProducts = result.products;

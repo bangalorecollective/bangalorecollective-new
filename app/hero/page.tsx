@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/db/client";
+import { refreshStorefrontCache } from "@/lib/storefront-cache";
 import toast, { Toaster } from "react-hot-toast";
 import {
   PencilIcon, Trash, Plus, X, Layout,
@@ -112,6 +113,7 @@ export default function HeroSettings() {
 
       if (saveError) throw saveError;
 
+      await refreshStorefrontCache();
       toast.success("Banner deployed successfully!");
       fetchData(); 
       setSelectedHero(null);
@@ -123,14 +125,17 @@ export default function HeroSettings() {
   };
 
   const toggleActive = async (id: string, currentStatus: boolean) => {
-    const { error } = await supabase
-      .from("hero_section")
-      .update({ active: !currentStatus })
-      .eq("id", id);
-
-    if (!error) {
+    try {
+      const { error } = await supabase
+        .from("hero_section")
+        .update({ active: !currentStatus })
+        .eq("id", id);
+      if (error) throw error;
+      await refreshStorefrontCache();
       toast.success("Status Updated");
       fetchData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Status update failed");
     }
   };
 
