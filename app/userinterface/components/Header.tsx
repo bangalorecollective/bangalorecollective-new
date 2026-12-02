@@ -448,7 +448,7 @@ useEffect(() => {
           </Link>
 
           <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-          <nav className="flex min-w-0 flex-1 items-center justify-start gap-0.5 overflow-visible">
+          <nav className="flex flex-none items-center justify-start gap-0.5 overflow-visible">
             <Link prefetch={false}
               href="/userinterface/home"
               className="px-2 xl:px-3 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
@@ -577,7 +577,7 @@ useEffect(() => {
               );
             })}
 
-            <div className="flex items-center gap-0.5 ml-1 pl-1 2xl:ml-2 2xl:pl-2 border-l border-slate-300/60 dark:border-slate-700">
+            <div className="flex shrink-0 items-center gap-0.5 pl-2 border-l border-slate-300/60 dark:border-slate-700">
               <Link prefetch={false}
                 href="/userinterface/Gproducts"
                 className="px-2 xl:px-3 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
