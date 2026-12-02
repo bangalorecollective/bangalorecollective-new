@@ -447,11 +447,11 @@ useEffect(() => {
             <Image src="/logowhite.png" alt="Logo" width={160} height={50} className="h-12 w-auto object-contain brightness-0 dark:invert transition-all" />
           </Link>
 
-          <div className="flex min-w-0 items-center gap-2">
-          <nav className="flex flex-none items-center gap-0 overflow-visible">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+          <nav className="flex min-w-0 flex-1 items-center justify-between gap-1 overflow-visible">
             <Link prefetch={false}
               href="/userinterface/home"
-              className="px-2 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
+              className="px-2 xl:px-3 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
             >
               HOME
             </Link>
@@ -464,7 +464,7 @@ useEffect(() => {
                   <Link prefetch={false}
                     key={category.id}
                     href={`/userinterface/Gproducts/category/${category.id}`}
-                    className="px-2 2xl:px-4 py-2 rounded-full flex items-center tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
+                    className="px-2 xl:px-3 2xl:px-4 py-2 rounded-full flex items-center tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
                   >
                     {category.name.toUpperCase()}
                   </Link>
@@ -491,7 +491,7 @@ useEffect(() => {
                       setOpenDesktopCategory(category.id);
                       setOpenSubCategory(null);
                     }}
-                    className="px-2 2xl:px-4 py-2 rounded-full flex items-center gap-1.5 tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
+                    className="px-2 xl:px-3 2xl:px-4 py-2 rounded-full flex items-center gap-1.5 tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
                   >
                     {category.name.toUpperCase()}
                     <ChevronDown size={12} className="text-slate-600 dark:text-slate-400 transition-colors duration-300" />
@@ -580,19 +580,19 @@ useEffect(() => {
             <div className="flex items-center gap-0.5 ml-1 pl-1 2xl:ml-2 2xl:pl-2 border-l border-slate-300/60 dark:border-slate-700">
               <Link prefetch={false}
                 href="/userinterface/Gproducts"
-                className="px-2 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
+                className="px-2 xl:px-3 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
               >
                 Fashion Studio
               </Link>
               <Link prefetch={false}
                 href="/userinterface/videos"
-                className="px-2 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
+                className="px-2 xl:px-3 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
               >
                 Videos
               </Link>
               <Link prefetch={false}
                 href="/userinterface/about"
-                className="px-2 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
+                className="px-2 xl:px-3 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
               >
                 About Us
               </Link>
