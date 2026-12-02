@@ -447,7 +447,8 @@ useEffect(() => {
             <Image src="/logowhite.png" alt="Logo" width={160} height={50} className="h-12 w-auto object-contain brightness-0 dark:invert transition-all" />
           </Link>
 
-          <nav className="flex min-w-0 flex-1 items-center gap-0 overflow-visible">
+          <div className="flex min-w-0 items-center gap-2">
+          <nav className="flex flex-none items-center gap-0 overflow-visible">
             <Link prefetch={false}
               href="/userinterface/home"
               className="px-2 2xl:px-4 py-2 rounded-full tracking-[0.15em] font-bold text-[11px] uppercase text-slate-800 dark:text-slate-200 hover:bg-slate-900 hover:text-white dark:hover:bg-slate-100 dark:hover:text-slate-900 transition-all duration-300 whitespace-nowrap"
@@ -679,6 +680,7 @@ useEffect(() => {
                 )}
               </div>
             )}
+          </div>
           </div>
         </div>
 
