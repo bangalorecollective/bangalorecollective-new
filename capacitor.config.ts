@@ -5,8 +5,9 @@ const config: CapacitorConfig = {
   appName: 'Banglore Colletive',
   webDir: 'capacitor-www',
   server: {
-    url: 'https://www.bangalorecollective.com/', 
+    url: 'https://www.bangalorecollective.com/',
     cleartext: true,
+    errorPath: 'offline.html',
     allowNavigation: [
       'bangalorecollective.com',
       '*.bangalorecollective.com',
@@ -15,8 +16,8 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 500,
-      backgroundColor: "#000000",
+      launchShowDuration: 2000,
+      backgroundColor: "#FFFFFF",
       showSpinner: false,
       androidScaleType: "CENTER_INSIDE"
     }

@@ -39,6 +39,7 @@ const isInsideNativeApp = () => {
 
   if ((window as any).Android) return true; // native bridge injected by many Android WebView apps
   if ((window as any).ReactNativeWebView) return true; // React Native WebView bridge
+  if ((window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) return true; // Capacitor iOS/Android app
 
   return false;
 };

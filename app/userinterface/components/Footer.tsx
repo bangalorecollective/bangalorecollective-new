@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { createClient } from "@/lib/db/client";
@@ -45,6 +45,12 @@ export default function Footer() {
     whatsapp: "",
     google: ""
   });
+  // Inside the Capacitor app, hide the Google Play banner (set after mount to avoid hydration mismatch).
+  const isNativeApp = useSyncExternalStore(
+    () => () => {},
+    () => !!(window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.(),
+    () => false
+  );
 
   useEffect(() => {
     setYear(new Date().getFullYear());
@@ -268,7 +274,8 @@ export default function Footer() {
         </div>
 
         {/* CTA Banner: Android App Download */}
-     {/* CTA Banner: Google Play Store Download */}
+     {/* CTA Banner: Google Play Store Download (hidden inside the app) */}
+        {!isNativeApp && (
         <div className="my-10 p-6 bg-neutral-900 dark:bg-[#111] text-white dark:text-gray-100 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm dark:border dark:border-[#333]">
           <div className="text-center sm:text-left">
             <h4 className="text-base font-semibold tracking-wide">Shop on the go</h4>
@@ -291,6 +298,7 @@ export default function Footer() {
             </div>
           </a>
         </div>
+        )}
 
         {/* Footer Bottom Bar */}
         <div className="pt-8 border-t border-neutral-200 dark:border-[#333] flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-neutral-500 dark:text-gray-500">

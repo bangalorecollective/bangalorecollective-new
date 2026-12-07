@@ -114,3 +114,33 @@
 }
 
 
+
+/* ---- Capacitor app only (html.capacitor-app is set in ClientLayout) ---- */
+/* Push page content below the iPhone status bar. */
+html.capacitor-app body {
+  padding-top: env(safe-area-inset-top);
+}
+/* Fill the strip behind the status bar with the coupon bar colour. */
+html.capacitor-app body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top);
+  background-color: #2b2652;
+  z-index: 2147483646;
+  pointer-events: none;
+}
+/* Fixed top bars (site header, offline banner) start below the status bar. */
+html.capacitor-app .fixed.top-0 {
+  top: env(safe-area-inset-top);
+}
+/* Full-screen overlays (mobile menu, search, login, filters) start below the status bar. */
+html.capacitor-app .fixed.inset-0 {
+  top: env(safe-area-inset-top);
+}
+/* Toast messages start below the status bar. */
+html.capacitor-app .bc-toaster {
+  top: calc(20px + env(safe-area-inset-top)) !important;
+}

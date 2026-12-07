@@ -68,6 +68,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     };
   }, [pathname, router]);
 
+  // Inside the Capacitor app, mark <html> so app-only CSS (safe area) applies.
+  useEffect(() => {
+    if ((window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) {
+      document.documentElement.classList.add("capacitor-app");
+    }
+  }, []);
+
   useEffect(() => {
     const timer = window.setTimeout(() => setShowLaunchScreen(false), 350);
     return () => window.clearTimeout(timer);
@@ -86,6 +93,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return (
       <>
         <Toaster
+          containerClassName="bc-toaster"
           position="top-center"
           gutter={12}
           containerStyle={{
@@ -138,6 +146,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   return (
     <>
       <Toaster
+          containerClassName="bc-toaster"
         position="top-center"
         gutter={12}
         containerStyle={{
