@@ -1,11 +1,12 @@
 "use client";
 
-import { ShoppingCart, Heart, ChevronDown, LogOut, Package, ChevronRight, Menu, X, Search, Sun, Moon, Download } from "lucide-react";
+import { ShoppingCart, Heart, ChevronDown, LogOut, Package, ChevronRight, Menu, X, Search, Sun, Moon, Download, ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/db/client";
 import AuthModal from "../components/AuthModal";
+import { useIsNativeApp } from "./useIsNativeApp";
 import { useRouter, usePathname } from "next/navigation";
 
 const supabase = createClient();
@@ -95,6 +96,13 @@ useEffect(() => {
   const [mounted, setMounted] = useState(false);
 
   const isVideosRoute = pathname?.includes('/userinterface/videos');
+  // App-only back arrow: shown inside the Capacitor app, never on the home page.
+  const isNativeApp = useIsNativeApp();
+  const showBackArrow = isNativeApp && pathname !== "/" && pathname !== "/userinterface/home";
+  const handleBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.push("/userinterface/home");
+  };
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -382,6 +390,18 @@ useEffect(() => {
         {/* MOBILE HEADER */}
         <div className="lg:hidden w-full px-4 transition-all duration-300 border-b border-white/10 dark:border-slate-800/50 backdrop-blur-xl bg-white/70 dark:bg-slate-950/70 shadow-sm">
           <div className="flex items-center justify-between h-16">
+            <div className="flex items-center">
+            {/* BACK ARROW (app only) */}
+            {showBackArrow && (
+              <button
+                type="button"
+                onClick={handleBack}
+                aria-label="Go back"
+                className="w-10 h-10 -ml-2 mr-1 flex items-center justify-center text-black dark:text-white hover:bg-black/10 dark:hover:bg-white/10 rounded-full transition-all"
+              >
+                <ChevronLeft size={24} />
+              </button>
+            )}
             {/* LOGO */}
             <Link prefetch={false} href="/userinterface/home" className="flex-shrink-0 transition-transform hover:scale-105 active:scale-95">
               <Image
@@ -393,6 +413,7 @@ useEffect(() => {
                 priority
               />
             </Link>
+            </div>
 
             {/* RIGHT SIDE ACTIONS — kept minimal so the hamburger never gets squeezed off-screen */}
             <div className="flex items-center gap-1">
@@ -982,7 +1003,7 @@ useEffect(() => {
 
       {/* FLOATING WHATSAPP BUTTON */}
       <div
-        className={`fixed bottom-6 right-6 z-[9999] group flex-col items-end pointer-events-none ${isVideosRoute ? 'hidden lg:flex' : 'flex'
+        className={`bc-whatsapp-fab fixed bottom-6 right-6 z-[9999] group flex-col items-end pointer-events-none ${isVideosRoute ? 'hidden lg:flex' : 'flex'
           }`}
       >
         <span className="mb-2 px-3 py-1.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold rounded-lg opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 shadow-xl pointer-events-none tracking-wider whitespace-nowrap">

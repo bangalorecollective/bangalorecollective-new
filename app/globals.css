@@ -144,3 +144,19 @@ html.capacitor-app .fixed.inset-0 {
 html.capacitor-app .bc-toaster {
   top: calc(20px + env(safe-area-inset-top)) !important;
 }
+
+/* ---- Capacitor app only: bottom tab bar (AppTabBar.tsx), phone widths ---- */
+@media (max-width: 1023px) {
+  /* Room at the bottom of customer pages so the tab bar never covers content. */
+  html.capacitor-app .bc-tabbar-page {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+  /* Page-level fixed bottom bars (e.g. cart checkout bar) sit above the tab bar. */
+  html.capacitor-app .bc-tabbar-page .fixed.bottom-0:not(.bc-app-tabbar) {
+    bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+  /* WhatsApp button sits above the tab bar. */
+  html.capacitor-app .bc-whatsapp-fab {
+    bottom: calc(56px + env(safe-area-inset-bottom) + 16px);
+  }
+}
