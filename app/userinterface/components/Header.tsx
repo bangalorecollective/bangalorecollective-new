@@ -98,7 +98,10 @@ useEffect(() => {
   const isVideosRoute = pathname?.includes('/userinterface/videos');
   // App-only back arrow: shown inside the Capacitor app, never on the home page.
   const isNativeApp = useIsNativeApp();
-  const showBackArrow = isNativeApp && pathname !== "/" && pathname !== "/userinterface/home";
+  // trailingSlash is on, so the home path can be "/userinterface/home/": strip the slash first.
+  const cleanPath = (pathname || "/").replace(/\/+$/, "") || "/";
+  const isHomePage = cleanPath === "/" || cleanPath === "/userinterface" || cleanPath === "/userinterface/home";
+  const showBackArrow = isNativeApp && !isHomePage;
   const handleBack = () => {
     if (window.history.length > 1) router.back();
     else router.push("/userinterface/home");
