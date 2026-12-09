@@ -297,14 +297,27 @@ function ProductCard({
           )}
         </div>
 
-        {/* FOOTER: Details + Action Buttons. Phones have no room for both (the bag spilled out of
-            the card), so there the label is hidden and the buttons spread across the card. */}
+        {/* FOOTER: Details + Action Buttons. On phones, show the Eye icon button inline with
+            the other action icons so all 4 fit cleanly without overflowing; on sm+, show the
+            "Eye Details" label on the left. */}
         <div className="mt-auto border-t dark:border-[#222] pt-3 flex justify-between items-center transition-colors duration-300">
           <span className="hidden sm:flex text-[10px] font-black uppercase text-slate-400 dark:text-gray-500 items-center gap-1 transition-colors duration-300">
             <Eye size={12} /> Details
           </span>
 
           <div className="flex items-center justify-between w-full sm:w-auto sm:justify-start sm:gap-1">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleNavigate();
+              }}
+              aria-label="View details"
+              title="View details"
+              className="sm:hidden p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#222] text-slate-400 dark:text-gray-500 transition-colors duration-300"
+            >
+              <Eye size={16} />
+            </button>
             <ShareButton
               url={shareUrl}
               title={product?.name}
