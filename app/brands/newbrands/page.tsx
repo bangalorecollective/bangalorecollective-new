@@ -80,7 +80,11 @@ export default function AddBrand() {
     }
 
     const { error: insertError } = await supabase.from("brands").insert([
-      { name_en: form.brandName, alt_text: form.altText, image_url: imageUrl },
+      {
+        name_en: form.brandName.trim(),
+        alt_text: form.altText.trim() || form.brandName.trim(),
+        image_url: imageUrl,
+      },
     ]);
 
     if (insertError) {

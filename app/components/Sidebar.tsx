@@ -7,7 +7,8 @@ import {
   ShoppingCart, ClipboardList, ListTree, Package, Mail,
   Megaphone, FileText, Users, Shield, Lock, Info,
   LogOut, ChevronRight, LayoutDashboard, QrCode,
-  CreditCard, CheckCircle, Sparkles, Ticket, UserCog
+  CreditCard, CheckCircle, Sparkles, Ticket, UserCog,
+  Tag, PenLine
 } from "lucide-react";
 
 interface SidebarProps {
@@ -45,6 +46,20 @@ export default function Sidebar({ role }: SidebarProps) {
         { label: "All Products", href: "/listproducts" },
         { label: "Stock", href: "/restock" },
         { label: "Attributes", href: "/attribute" },
+      ],
+    },
+    {
+      label: "Rename Brand Name",
+      icon: <Tag size={16} />,
+      subMenu: [
+        { label: "Brand", href: "/rename-brand" },
+      ],
+    },
+    {
+      label: "Rename Product Name",
+      icon: <PenLine size={16} />,
+      subMenu: [
+        { label: "Product", href: "/rename-product" },
       ],
     },
 { label: "Coupons", href: "/coupons", icon: <Ticket size={16} /> },

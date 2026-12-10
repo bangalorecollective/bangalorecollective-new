@@ -314,7 +314,7 @@ function ProductCard({
               }}
               aria-label="View details"
               title="View details"
-              className="sm:hidden p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#222] text-slate-400 dark:text-gray-500 transition-colors duration-300"
+              className="sm:hidden flex h-9 min-w-9 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-brand-blue shadow-sm transition-colors duration-300 hover:bg-slate-100 dark:border-[#444] dark:bg-[#222] dark:text-white dark:hover:bg-[#333]"
             >
               <Eye size={16} />
             </button>
