@@ -13,8 +13,10 @@ import {
   X,
   Check,
   Loader2,
-  Lock,
-  Sparkles,
+  Layers,
+  CheckSquare,
+  Square,
+  ArrowRight,
 } from "lucide-react";
 import OptimizedImage from "@/app/userinterface/components/OptimizedImage";
 
@@ -23,7 +25,6 @@ const supabase = createClient();
 interface Brand {
   id: number;
   name_en: string;
-  alt_text?: string | null;
 }
 
 interface Product {
@@ -39,8 +40,8 @@ function escapeRegExp(str: string) {
 }
 
 /**
- * Extracts unique special symbols (such as ., @, !, &, -, _, #, /, etc.)
- * from a product/brand name.
+ * Extracts unique special symbols (such as ., @, !, $, &, -, _, #, /, etc.)
+ * from a product name.
  */
 function extractSymbols(text: string): string[] {
   if (!text) return [];
@@ -58,23 +59,13 @@ function detectBrandSegment(productName: string, brand?: Brand): string {
   const trimmed = (productName || "").trim();
   if (!trimmed) return "";
 
-  // 1. Check if the linked brand's current name_en appears in productName (case-insensitive)
   if (brand?.name_en?.trim()) {
     const regex = new RegExp(escapeRegExp(brand.name_en.trim()), "i");
     const match = trimmed.match(regex);
     if (match) return match[0];
   }
 
-  // 2. Check if the linked brand's fixed original name (alt_text) appears in productName
-  if (brand?.alt_text?.trim()) {
-    const regex = new RegExp(escapeRegExp(brand.alt_text.trim()), "i");
-    const match = trimmed.match(regex);
-    if (match) return match[0];
-  }
-
-  // 3. Fallback: first word/token of the product name (common format: "L.V Bag ...")
-  const firstToken = trimmed.split(/\s+/)[0] || "";
-  return firstToken;
+  return trimmed.split(/\s+/)[0] || "";
 }
 
 /**
@@ -91,7 +82,10 @@ function replaceBrandSegment(
 
   const regex = new RegExp(escapeRegExp(cleanTarget), "i");
   if (regex.test(fullName)) {
-    return fullName.replace(regex, cleanReplacement).replace(/\s{2,}/g, " ").trim();
+    return fullName
+      .replace(regex, cleanReplacement)
+      .replace(/\s{2,}/g, " ")
+      .trim();
   }
   return fullName;
 }
@@ -130,11 +124,15 @@ function RenameProductContent() {
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  // Rename Modal state
+  // Unified Single / Bulk Rename Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<"single" | "bulk">("single");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [brandPartToReplace, setBrandPartToReplace] = useState("");
   const [newBrandPart, setNewBrandPart] = useState("");
+  const [matchingProducts, setMatchingProducts] = useState<Product[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [loadingMatches, setLoadingMatches] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const pageSize = 20;
@@ -229,7 +227,7 @@ function RenameProductContent() {
       console.error(error);
       toast.error("Failed to load products");
     } else {
-      setProducts(data || []);
+      setProducts((data || []) as Product[]);
       setTotalCount(count || 0);
     }
     setLoading(false);
@@ -255,7 +253,7 @@ function RenameProductContent() {
 
     supabase
       .from("brands")
-      .select("id, name_en, alt_text")
+      .select("id, name_en")
       .order("name_en", { ascending: true })
       .then(({ data }) => {
         const list = (data || []) as Brand[];
@@ -290,6 +288,48 @@ function RenameProductContent() {
     }
   }, [selectedSubCategory]);
 
+  // Fetch ALL matching products across the entire database whenever brandPartToReplace changes in modal
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const term = brandPartToReplace.trim();
+    if (!term) {
+      setMatchingProducts([]);
+      setSelectedIds(new Set());
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoadingMatches(true);
+      const { data, error } = await supabase
+        .from("products")
+        .select("id, name, sku, brand_id, product_images(image_url)")
+        .ilike("name", `%${term}%`)
+        .order("id", { ascending: true })
+        .limit(1000);
+
+      if (cancelled) return;
+      if (error) {
+        console.error("Failed to fetch matching products:", error);
+        setMatchingProducts([]);
+        setSelectedIds(new Set());
+      } else {
+        const regex = new RegExp(escapeRegExp(term), "i");
+        const exactMatches = ((data || []) as Product[]).filter((p) =>
+          regex.test(p.name || "")
+        );
+        setMatchingProducts(exactMatches);
+        setSelectedIds(new Set(exactMatches.map((p) => p.id)));
+      }
+      setLoadingMatches(false);
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isModalOpen, brandPartToReplace]);
+
   const getCleanImageUrl = (product: Product) => {
     const images = product.product_images || [];
     for (const item of images) {
@@ -314,16 +354,55 @@ function RenameProductContent() {
     return null;
   };
 
-  const openRenameModal = (product: Product) => {
-    const linkedBrand = product.brand_id ? brandMap[product.brand_id] : undefined;
+  const openSingleRenameModal = (product: Product) => {
+    const linkedBrand = product.brand_id
+      ? brandMap[product.brand_id]
+      : undefined;
     const detected = detectBrandSegment(product.name, linkedBrand);
     setSelectedProduct(product);
+    setModalMode("single");
     setBrandPartToReplace(detected);
     setNewBrandPart(detected);
     setIsModalOpen(true);
   };
 
-  const previewName = selectedProduct
+  const openBulkRenameModal = () => {
+    const prefillBrand =
+      selectedBrand && brandMap[Number(selectedBrand)]
+        ? brandMap[Number(selectedBrand)].name_en
+        : "";
+    setSelectedProduct(null);
+    setModalMode("bulk");
+    setBrandPartToReplace(prefillBrand);
+    setNewBrandPart(prefillBrand);
+    setIsModalOpen(true);
+  };
+
+  const toggleSelectProduct = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === matchingProducts.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(matchingProducts.map((p) => p.id)));
+    }
+  };
+
+  const singleTargetMatches =
+    !!selectedProduct &&
+    !!brandPartToReplace.trim() &&
+    new RegExp(escapeRegExp(brandPartToReplace.trim()), "i").test(
+      selectedProduct.name
+    );
+
+  const singlePreviewName = selectedProduct
     ? replaceBrandSegment(
         selectedProduct.name,
         brandPartToReplace,
@@ -331,21 +410,9 @@ function RenameProductContent() {
       )
     : "";
 
-  const targetMatchesProduct =
-    !!selectedProduct &&
-    !!brandPartToReplace.trim() &&
-    new RegExp(escapeRegExp(brandPartToReplace.trim()), "i").test(
-      selectedProduct.name
-    );
-
   const handleSaveRename = async () => {
-    if (!selectedProduct) return;
     if (!brandPartToReplace.trim()) {
-      toast.error("Enter the brand part in the product name to replace");
-      return;
-    }
-    if (!targetMatchesProduct) {
-      toast.error(`"${brandPartToReplace}" was not found in the product name`);
+      toast.error("Enter the brand part to replace");
       return;
     }
     if (!newBrandPart.trim()) {
@@ -353,30 +420,97 @@ function RenameProductContent() {
       return;
     }
 
-    const updatedName = replaceBrandSegment(
-      selectedProduct.name,
-      brandPartToReplace,
-      newBrandPart
-    );
+    if (modalMode === "single" && selectedProduct) {
+      if (!singleTargetMatches) {
+        toast.error(`"${brandPartToReplace}" was not found in the product name`);
+        return;
+      }
+
+      const updatedName = replaceBrandSegment(
+        selectedProduct.name,
+        brandPartToReplace,
+        newBrandPart
+      );
+
+      setSaving(true);
+      const { error } = await supabase
+        .from("products")
+        .update({ name: updatedName })
+        .eq("id", selectedProduct.id);
+
+      if (error) {
+        console.error("Product rename failed:", error);
+        toast.error("Failed to rename product");
+      } else {
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.id === selectedProduct.id ? { ...p, name: updatedName } : p
+          )
+        );
+        fetch("/api/storefront-cache", { method: "POST" }).catch(() => {});
+        toast.success("Product name saved");
+        setIsModalOpen(false);
+      }
+      setSaving(false);
+      return;
+    }
+
+    // Bulk mode: update all checked matching products
+    const toUpdate = matchingProducts.filter((p) => selectedIds.has(p.id));
+    if (toUpdate.length === 0) {
+      toast.error("Select at least one product to rename");
+      return;
+    }
 
     setSaving(true);
-    const { error } = await supabase
-      .from("products")
-      .update({ name: updatedName })
-      .eq("id", selectedProduct.id);
+    let successCount = 0;
+    let failCount = 0;
+    const updatedMap = new Map<number, string>();
 
-    if (error) {
-      console.error("Product rename failed:", error);
-      toast.error("Failed to rename product");
-    } else {
+    const chunkSize = 10;
+    for (let i = 0; i < toUpdate.length; i += chunkSize) {
+      const batch = toUpdate.slice(i, i + chunkSize);
+      const results = await Promise.all(
+        batch.map(async (prod) => {
+          const nextName = replaceBrandSegment(
+            prod.name,
+            brandPartToReplace,
+            newBrandPart
+          );
+          const { error } = await supabase
+            .from("products")
+            .update({ name: nextName })
+            .eq("id", prod.id);
+          return { id: prod.id, nextName, error };
+        })
+      );
+
+      for (const r of results) {
+        if (r.error) {
+          failCount++;
+          console.error(`Failed to update product ${r.id}:`, r.error);
+        } else {
+          successCount++;
+          updatedMap.set(r.id, r.nextName);
+        }
+      }
+    }
+
+    if (successCount > 0) {
       setProducts((prev) =>
         prev.map((p) =>
-          p.id === selectedProduct.id ? { ...p, name: updatedName } : p
+          updatedMap.has(p.id) ? { ...p, name: updatedMap.get(p.id)! } : p
         )
       );
       fetch("/api/storefront-cache", { method: "POST" }).catch(() => {});
-      toast.success("Product brand name updated");
+      toast.success(
+        `Renamed ${successCount} product${successCount === 1 ? "" : "s"}${
+          failCount > 0 ? ` (${failCount} failed)` : ""
+        }`
+      );
       setIsModalOpen(false);
+    } else {
+      toast.error("Failed to rename selected products");
     }
     setSaving(false);
   };
@@ -390,9 +524,6 @@ function RenameProductContent() {
     search
   );
 
-  const selectedProductBrand =
-    selectedProduct?.brand_id ? brandMap[selectedProduct.brand_id] : undefined;
-
   return (
     <div className="min-h-screen bg-[#FBFBFC] p-6 md:p-12 text-[#2b2652] selection:bg-[#c4a174] selection:text-white">
       <Toaster position="top-right" />
@@ -403,16 +534,24 @@ function RenameProductContent() {
             <div className="flex items-center gap-3">
               <div className="w-10 h-[2px] bg-[#c4a174]" />
               <span className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400">
-                Product Name Manager
+                Rename Names
               </span>
             </div>
             <h1 className="text-5xl md:text-6xl font-black tracking-tighter uppercase leading-none">
-              Rename <span className="text-[#c4a174] italic">Product Name</span>
+              Product <span className="text-[#c4a174] italic">Name</span>
             </h1>
             <p className="text-slate-400 font-medium text-sm">
-              Rename only the brand name inside each product title without changing the rest of the name.
+              Rename only the brand part inside a single product or across all matching products at once.
             </p>
           </div>
+
+          <button
+            onClick={openBulkRenameModal}
+            className="px-8 py-5 bg-[#2b2652] text-[#c4a174] text-[10px] font-black uppercase tracking-widest rounded-2xl shadow-2xl shadow-[#2b2652]/20 hover:bg-[#c4a174] hover:text-[#2b2652] transition-all active:scale-95 flex items-center gap-3 self-start md:self-auto"
+          >
+            <Layers size={16} />
+            Bulk Rename Brand
+          </button>
         </div>
 
         {/* Filters Panel (No Visibility filter) */}
@@ -508,9 +647,6 @@ function RenameProductContent() {
                   {brands.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name_en}
-                      {b.alt_text && b.alt_text !== b.name_en
-                        ? ` (${b.alt_text})`
-                        : ""}
                     </option>
                   ))}
                 </select>
@@ -546,7 +682,7 @@ function RenameProductContent() {
           </span>
         </div>
 
-        {/* Table (No Visibility column, No QR button, No View Eye button) */}
+        {/* Table (No Original Name, No Visibility, No QR, No View Eye) */}
         <div className="bg-white rounded-[3.5rem] shadow-2xl shadow-[#2b2652]/5 border border-slate-50 overflow-x-auto">
           {loading ? (
             <div className="flex justify-center items-center py-24">
@@ -563,9 +699,6 @@ function RenameProductContent() {
                     Product Info
                   </th>
                   <th className="px-8 py-7 text-[9px] font-black uppercase tracking-[0.2em] text-[#c4a174]/70">
-                    Original Name
-                  </th>
-                  <th className="px-8 py-7 text-[9px] font-black uppercase tracking-[0.2em] text-[#c4a174]/70">
                     Symbol
                   </th>
                   <th className="px-8 py-7 text-[9px] font-black uppercase tracking-[0.2em] text-[#c4a174]/70 text-right">
@@ -577,7 +710,7 @@ function RenameProductContent() {
                 {products.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={4}
                       className="text-center py-16 text-xs uppercase font-black tracking-widest text-slate-300"
                     >
                       No Records Available
@@ -585,13 +718,6 @@ function RenameProductContent() {
                   </tr>
                 ) : (
                   products.map((product) => {
-                    const linkedBrand = product.brand_id
-                      ? brandMap[product.brand_id]
-                      : undefined;
-                    const originalBrandName =
-                      linkedBrand?.alt_text?.trim() ||
-                      linkedBrand?.name_en?.trim() ||
-                      "";
                     const symbols = extractSymbols(product.name);
 
                     return (
@@ -621,20 +747,6 @@ function RenameProductContent() {
                           )}
                         </td>
                         <td className="px-8 py-7">
-                          {originalBrandName ? (
-                            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-100">
-                              <Lock className="w-3 h-3 text-[#c4a174] shrink-0" />
-                              <span className="text-xs font-black uppercase tracking-wider text-[#2b2652]">
-                                {originalBrandName}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-xs font-bold text-slate-300">
-                              —
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-8 py-7">
                           {symbols.length > 0 ? (
                             <div className="flex flex-wrap items-center gap-1.5">
                               {symbols.map((sym, idx) => (
@@ -656,7 +768,7 @@ function RenameProductContent() {
                         <td className="px-8 py-7">
                           <div className="flex justify-end">
                             <button
-                              onClick={() => openRenameModal(product)}
+                              onClick={() => openSingleRenameModal(product)}
                               className="inline-flex items-center gap-2 px-5 py-3 rounded-[1.2rem] border border-slate-200 bg-white text-[#2b2652] hover:bg-[#2b2652] hover:text-[#c4a174] hover:border-[#2b2652] text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-sm"
                             >
                               <Pencil size={14} />
@@ -704,17 +816,20 @@ function RenameProductContent() {
         )}
       </div>
 
-      {/* PARTIAL BRAND-ONLY RENAME MODAL */}
-      {isModalOpen && selectedProduct && (
-        <div className="fixed inset-0 bg-[#2b2652]/50 backdrop-blur-xl flex items-center justify-center z-50 p-6">
-          <div className="bg-white border border-white/20 rounded-[2.5rem] w-full max-w-xl shadow-[0_30px_100px_-20px_rgba(43,38,82,0.35)] overflow-hidden animate-in fade-in zoom-in duration-300">
-            <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+      {/* UNIFIED SINGLE + BULK RENAME POPUP */}
+      {isModalOpen && (
+        <div className="fixed inset-0 bg-[#2b2652]/55 backdrop-blur-xl flex items-center justify-center z-50 p-4 md:p-6">
+          <div className="bg-white border border-white/20 rounded-[2.5rem] w-full max-w-2xl max-h-[90vh] flex flex-col shadow-[0_30px_100px_-20px_rgba(43,38,82,0.4)] overflow-hidden animate-in fade-in zoom-in duration-300">
+            {/* Modal Header */}
+            <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 shrink-0">
               <div>
                 <h3 className="text-[10px] font-black text-[#2b2652] uppercase tracking-[0.35em]">
-                  Rename Brand Part in Product
+                  {modalMode === "bulk"
+                    ? "Bulk Rename Brand Across Products"
+                    : "Rename Brand Part in Product"}
                 </h3>
                 <p className="text-[11px] text-slate-400 font-medium mt-1">
-                  Only the brand portion changes — the rest of the product name stays untouched.
+                  Only the brand portion changes — the rest of each product name stays untouched.
                 </p>
               </div>
               <button
@@ -725,113 +840,254 @@ function RenameProductContent() {
               </button>
             </div>
 
-            <div className="p-8 space-y-6">
-              {/* Current Full Product Name & Fixed Original Brand */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-3">
-                <div>
-                  <div className="text-[9px] font-black uppercase tracking-[0.25em] text-slate-400">
-                    Current Product Name
-                  </div>
-                  <div className="font-black text-sm uppercase text-[#2b2652] mt-0.5">
-                    {selectedProduct.name}
+            {/* Modal Scrollable Body */}
+            <div className="p-8 space-y-6 overflow-y-auto flex-1">
+              {/* Quick Brand Picker (in Bulk mode) */}
+              {modalMode === "bulk" && brands.length > 0 && (
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] ml-1">
+                    Quick Pick Existing Brand
+                  </label>
+                  <div className="relative">
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setBrandPartToReplace(e.target.value);
+                          setNewBrandPart(e.target.value);
+                        }
+                      }}
+                      className="w-full h-12 px-5 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-black text-[11px] uppercase tracking-widest text-[#2b2652] appearance-none cursor-pointer"
+                    >
+                      <option value="">Select a brand to find products...</option>
+                      {brands.map((b) => (
+                        <option key={b.id} value={b.name_en}>
+                          {b.name_en}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      size={14}
+                      className="absolute right-5 top-1/2 -translate-y-1/2 text-[#c4a174] pointer-events-none"
+                    />
                   </div>
                 </div>
-                {selectedProductBrand && (
-                  <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200/70">
-                    <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                      <Lock className="w-3 h-3 text-[#c4a174]" />
-                      Original Brand:{" "}
-                      <span className="text-[#2b2652]">
-                        {selectedProductBrand.alt_text?.trim() ||
-                          selectedProductBrand.name_en}
+              )}
+
+              {/* Inputs Row */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] ml-1">
+                    Brand Part to Find
+                  </label>
+                  <input
+                    type="text"
+                    value={brandPartToReplace}
+                    onChange={(e) => setBrandPartToReplace(e.target.value)}
+                    className={`w-full h-14 px-5 rounded-2xl border text-xs font-black uppercase tracking-widest transition-all focus:outline-none ${
+                      modalMode === "single" &&
+                      brandPartToReplace.trim() &&
+                      !singleTargetMatches
+                        ? "border-red-400 bg-red-50/40 text-red-600"
+                        : "border-slate-200 bg-slate-50/60 text-[#2b2652] focus:border-[#c4a174] focus:bg-white"
+                    }`}
+                    placeholder="E.G. L.V"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] ml-1">
+                    New Brand Name
+                  </label>
+                  <input
+                    type="text"
+                    value={newBrandPart}
+                    onChange={(e) => setNewBrandPart(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && modalMode === "single") {
+                        handleSaveRename();
+                      }
+                    }}
+                    className="w-full h-14 px-5 rounded-2xl border border-slate-200 bg-white focus:outline-none focus:border-[#c4a174] focus:ring-4 focus:ring-[#c4a174]/10 text-xs font-black uppercase tracking-widest transition-all text-[#2b2652]"
+                    placeholder="E.G. LV OR LOUIS VUITTON"
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              {/* Scope Switcher (when opened from a single product row) */}
+              {selectedProduct && (
+                <div className="grid grid-cols-2 gap-3 p-1.5 rounded-2xl bg-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setModalMode("single")}
+                    className={`py-3 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                      modalMode === "single"
+                        ? "bg-[#2b2652] text-[#c4a174] shadow-md"
+                        : "text-slate-500 hover:text-[#2b2652]"
+                    }`}
+                  >
+                    Only This Product
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalMode("bulk")}
+                    className={`py-3 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${
+                      modalMode === "bulk"
+                        ? "bg-[#2b2652] text-[#c4a174] shadow-md"
+                        : "text-slate-500 hover:text-[#2b2652]"
+                    }`}
+                  >
+                    <Layers size={13} />
+                    All Matching (
+                    {loadingMatches ? "..." : matchingProducts.length})
+                  </button>
+                </div>
+              )}
+
+              {/* SINGLE MODE PREVIEW */}
+              {modalMode === "single" && selectedProduct && (
+                <div className="space-y-3">
+                  {brandPartToReplace.trim() && !singleTargetMatches && (
+                    <p className="text-[11px] font-bold text-red-500">
+                      &ldquo;{brandPartToReplace}&rdquo; was not found in this product name.
+                    </p>
+                  )}
+                  <div className="p-5 rounded-2xl bg-[#2b2652] text-white space-y-2">
+                    <div className="text-[9px] font-black uppercase tracking-[0.3em] text-[#c4a174]/80">
+                      Before → After Preview
+                    </div>
+                    <div className="text-xs font-bold uppercase text-white/50 line-through">
+                      {selectedProduct.name}
+                    </div>
+                    <div className="font-black text-sm uppercase tracking-wide text-white break-words">
+                      {singlePreviewName || selectedProduct.name}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* BULK MODE CHECKLIST OF ALL MATCHING PRODUCTS */}
+              {modalMode === "bulk" && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <div className="text-[10px] font-black uppercase tracking-[0.2em] text-[#2b2652]">
+                      Matching Products{" "}
+                      <span className="text-[#c4a174]">
+                        ({selectedIds.size} of {matchingProducts.length} selected)
                       </span>
                     </div>
-                    {selectedProductBrand.name_en && (
+                    {matchingProducts.length > 0 && (
                       <button
                         type="button"
-                        onClick={() =>
-                          setNewBrandPart(selectedProductBrand.name_en)
-                        }
-                        className="ml-auto px-3 py-1 rounded-full bg-[#c4a174]/15 text-[#9a7848] hover:bg-[#c4a174] hover:text-white text-[9px] font-black uppercase tracking-widest transition-colors flex items-center gap-1"
+                        onClick={toggleSelectAll}
+                        className="text-[10px] font-black uppercase tracking-widest text-[#c4a174] hover:text-[#2b2652] transition-colors"
                       >
-                        <Sparkles className="w-3 h-3" />
-                        Use &ldquo;{selectedProductBrand.name_en}&rdquo;
+                        {selectedIds.size === matchingProducts.length
+                          ? "Deselect All"
+                          : "Select All"}
                       </button>
                     )}
                   </div>
-                )}
-              </div>
 
-              {/* Brand part currently in product name */}
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] ml-1">
-                  Brand Name Inside Product (To Replace)
-                </label>
-                <input
-                  type="text"
-                  value={brandPartToReplace}
-                  onChange={(e) => setBrandPartToReplace(e.target.value)}
-                  className={`w-full h-14 px-6 rounded-2xl border text-xs font-black uppercase tracking-widest transition-all focus:outline-none ${
-                    !brandPartToReplace.trim() || targetMatchesProduct
-                      ? "border-slate-200 bg-slate-50/50 text-[#2b2652] focus:border-[#c4a174] focus:bg-white"
-                      : "border-red-400 bg-red-50/40 text-red-600"
-                  }`}
-                  placeholder="E.G. L.V"
-                />
-                {brandPartToReplace.trim() && !targetMatchesProduct && (
-                  <p className="text-[10px] font-bold text-red-500 ml-1">
-                    &ldquo;{brandPartToReplace}&rdquo; was not found in the product name.
-                  </p>
-                )}
-              </div>
+                  <div className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/40 max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    {loadingMatches ? (
+                      <div className="py-12 flex items-center justify-center gap-3 text-xs font-bold text-slate-400">
+                        <Loader2 className="w-5 h-5 text-[#c4a174] animate-spin" />
+                        Finding all products with &ldquo;{brandPartToReplace}&rdquo;...
+                      </div>
+                    ) : !brandPartToReplace.trim() ? (
+                      <div className="py-12 text-center text-[11px] font-bold uppercase tracking-widest text-slate-400">
+                        Type or pick a brand name above to see all matching products
+                      </div>
+                    ) : matchingProducts.length === 0 ? (
+                      <div className="py-12 text-center text-[11px] font-bold uppercase tracking-widest text-slate-400">
+                        No products found containing &ldquo;{brandPartToReplace}&rdquo;
+                      </div>
+                    ) : (
+                      matchingProducts.map((prod) => {
+                        const checked = selectedIds.has(prod.id);
+                        const afterName = replaceBrandSegment(
+                          prod.name,
+                          brandPartToReplace,
+                          newBrandPart
+                        );
 
-              {/* New brand name */}
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] ml-1">
-                  New Brand Name
-                </label>
-                <input
-                  type="text"
-                  value={newBrandPart}
-                  onChange={(e) => setNewBrandPart(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleSaveRename()}
-                  className="w-full h-14 px-6 rounded-2xl border border-slate-200 bg-white focus:outline-none focus:border-[#c4a174] focus:ring-4 focus:ring-[#c4a174]/10 text-xs font-black uppercase tracking-widest transition-all text-[#2b2652]"
-                  placeholder="ENTER NEW BRAND NAME"
-                  autoFocus
-                />
-              </div>
-
-              {/* Live Result Preview */}
-              <div className="p-5 rounded-2xl bg-[#2b2652] text-white space-y-1.5">
-                <div className="text-[9px] font-black uppercase tracking-[0.3em] text-[#c4a174]/80">
-                  Updated Product Name Preview
+                        return (
+                          <label
+                            key={prod.id}
+                            className={`flex items-start gap-3.5 p-4 cursor-pointer transition-colors ${
+                              checked
+                                ? "bg-white hover:bg-[#c4a174]/5"
+                                : "bg-slate-50/70 opacity-60 hover:opacity-90"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleSelectProduct(prod.id)}
+                              className="mt-0.5 text-[#2b2652] shrink-0"
+                            >
+                              {checked ? (
+                                <CheckSquare className="w-5 h-5 text-[#2b2652]" />
+                              ) : (
+                                <Square className="w-5 h-5 text-slate-300" />
+                              )}
+                            </button>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="text-[11px] font-bold uppercase text-slate-400 break-words">
+                                {prod.name}
+                              </div>
+                              <div className="flex items-center gap-1.5 text-xs font-black uppercase text-[#2b2652] break-words">
+                                <ArrowRight className="w-3.5 h-3.5 text-[#c4a174] shrink-0" />
+                                <span>{afterName}</span>
+                              </div>
+                              {prod.sku && (
+                                <div className="text-[9px] font-bold text-slate-400">
+                                  SKU: {prod.sku}
+                                </div>
+                              )}
+                            </div>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
                 </div>
-                <div className="font-black text-sm uppercase tracking-wide text-white break-words">
-                  {previewName || selectedProduct.name}
-                </div>
-              </div>
+              )}
+            </div>
 
-              {/* Actions */}
-              <div className="flex gap-4 pt-2">
-                <button
-                  onClick={() => setIsModalOpen(false)}
-                  className="flex-1 h-14 bg-slate-100 text-slate-500 rounded-2xl font-black text-[10px] uppercase tracking-[0.25em] hover:bg-slate-200 hover:text-[#2b2652] transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSaveRename}
-                  disabled={saving || !targetMatchesProduct || !newBrandPart.trim()}
-                  className="flex-[2] h-14 bg-[#2b2652] text-[#c4a174] rounded-2xl font-black text-[10px] uppercase tracking-[0.25em] hover:bg-[#c4a174] hover:text-[#2b2652] shadow-xl shadow-[#2b2652]/20 transition-all flex items-center justify-center gap-2.5 disabled:opacity-40 active:scale-95"
-                >
-                  {saving ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Check className="w-4 h-4" />
-                  )}
-                  Save Rename
-                </button>
-              </div>
+            {/* Modal Footer */}
+            <div className="px-8 py-6 border-t border-slate-100 bg-slate-50/50 flex gap-4 shrink-0">
+              <button
+                onClick={() => setIsModalOpen(false)}
+                disabled={saving}
+                className="flex-1 h-14 bg-slate-100 text-slate-500 rounded-2xl font-black text-[10px] uppercase tracking-[0.25em] hover:bg-slate-200 hover:text-[#2b2652] transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSaveRename}
+                disabled={
+                  saving ||
+                  !brandPartToReplace.trim() ||
+                  !newBrandPart.trim() ||
+                  (modalMode === "single"
+                    ? !singleTargetMatches
+                    : selectedIds.size === 0)
+                }
+                className="flex-[2] h-14 bg-[#2b2652] text-[#c4a174] rounded-2xl font-black text-[10px] uppercase tracking-[0.25em] hover:bg-[#c4a174] hover:text-[#2b2652] shadow-xl shadow-[#2b2652]/20 transition-all flex items-center justify-center gap-2.5 disabled:opacity-40 active:scale-95"
+              >
+                {saving ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Check className="w-4 h-4" />
+                )}
+                {modalMode === "bulk"
+                  ? `Save & Rename (${selectedIds.size} Product${
+                      selectedIds.size === 1 ? "" : "s"
+                    })`
+                  : "Save Rename"}
+              </button>
             </div>
           </div>
         </div>

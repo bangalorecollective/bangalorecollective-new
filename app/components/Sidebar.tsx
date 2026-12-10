@@ -8,7 +8,7 @@ import {
   Megaphone, FileText, Users, Shield, Lock, Info,
   LogOut, ChevronRight, LayoutDashboard, QrCode,
   CreditCard, CheckCircle, Sparkles, Ticket, UserCog,
-  Tag, PenLine
+  Tag
 } from "lucide-react";
 
 interface SidebarProps {
@@ -49,17 +49,11 @@ export default function Sidebar({ role }: SidebarProps) {
       ],
     },
     {
-      label: "Rename Brand Name",
+      label: "Rename Names",
       icon: <Tag size={16} />,
       subMenu: [
-        { label: "Brand", href: "/rename-brand" },
-      ],
-    },
-    {
-      label: "Rename Product Name",
-      icon: <PenLine size={16} />,
-      subMenu: [
-        { label: "Product", href: "/rename-product" },
+        { label: "Brands Name", href: "/rename-brand" },
+        { label: "Product Name", href: "/rename-product" },
       ],
     },
 { label: "Coupons", href: "/coupons", icon: <Ticket size={16} /> },
@@ -162,14 +156,14 @@ const filteredMenu = role === "subadmin"
                 <div className="mb-1">
                   <button
                     onClick={() => setOpenMenu(openMenu === item.label ? null : item.label)}
-                    className={`w-full flex items-center justify-between px-5 py-3.5 rounded-2xl transition-all duration-300
+                    className={`w-full flex items-center justify-between gap-2 px-5 py-3.5 rounded-2xl text-left transition-all duration-300
                     ${isParentActive ? "bg-brand-gold text-white shadow-lg shadow-black/20" : "text-white/50 hover:text-white hover:bg-white/5"}`}
                   >
-                    <div className="flex items-center gap-4">
-                      <span className={`${isParentActive ? "text-white" : "text-brand-gold/70"}`}>{item.icon}</span>
-                      <span className="text-[10px] font-black uppercase tracking-[0.2em]">{item.label}</span>
+                    <div className="flex items-center gap-4 min-w-0">
+                      <span className={`shrink-0 ${isParentActive ? "text-white" : "text-brand-gold/70"}`}>{item.icon}</span>
+                      <span className="text-[10px] font-black uppercase tracking-[0.2em] leading-snug text-left">{item.label}</span>
                     </div>
-                    <ChevronRight size={12} className={`transition-transform duration-500 ${openMenu === item.label ? "rotate-90 text-white" : "opacity-30"}`} />
+                    <ChevronRight size={12} className={`shrink-0 transition-transform duration-500 ${openMenu === item.label ? "rotate-90 text-white" : "opacity-30"}`} />
                   </button>
 
                   {openMenu === item.label && (
