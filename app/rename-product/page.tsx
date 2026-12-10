@@ -95,22 +95,14 @@ function RenameProductContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [categories, setCategories] = useState<any[]>([]);
-  const [subCategories, setSubCategories] = useState<any[]>([]);
-  const [subSubCategories, setSubSubCategories] = useState<any[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [brandMap, setBrandMap] = useState<Record<number, Brand>>({});
 
-  const [selectedCategory, setSelectedCategory] = usePersistentState(
-    "rename_prod_filter_cat",
+  // Only Search, Symbols filter, and All Brands filter
+  const [selectedSymbol, setSelectedSymbol] = usePersistentState(
+    "rename_prod_filter_symbol",
     ""
   );
-  const [selectedSubCategory, setSelectedSubCategory] = usePersistentState(
-    "rename_prod_filter_sub",
-    ""
-  );
-  const [selectedSubSubCategory, setSelectedSubSubCategory] =
-    usePersistentState("rename_prod_filter_subsub", "");
   const [selectedBrand, setSelectedBrand] = usePersistentState(
     "rename_prod_filter_brand",
     ""
@@ -124,7 +116,7 @@ function RenameProductContent() {
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  // Unified Single / Bulk Rename Modal state
+  // Unified Single / All-Matching Rename Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"single" | "bulk">("single");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -139,36 +131,16 @@ function RenameProductContent() {
   const page = Number(searchParams.get("page")) || 1;
 
   const handleFilterChange = (
-    type: "category" | "subcategory" | "subsubcategory" | "search" | "brand",
+    type: "search" | "symbol" | "brand",
     value: string
   ) => {
     const params = new URLSearchParams(searchParams.toString());
     params.delete("page");
 
-    if (type === "category") {
-      setSelectedCategory(value);
-      setSelectedSubCategory("");
-      setSelectedSubSubCategory("");
-      if (typeof window !== "undefined") {
-        sessionStorage.removeItem("rename_prod_filter_sub");
-        sessionStorage.removeItem("rename_prod_filter_subsub");
-      }
-      if (value) params.set("category_id", value);
-      else params.delete("category_id");
-      params.delete("subcategory_id");
-      params.delete("sub_subcategory_id");
-    } else if (type === "subcategory") {
-      setSelectedSubCategory(value);
-      setSelectedSubSubCategory("");
-      if (typeof window !== "undefined")
-        sessionStorage.removeItem("rename_prod_filter_subsub");
-      if (value) params.set("subcategory_id", value);
-      else params.delete("subcategory_id");
-      params.delete("sub_subcategory_id");
-    } else if (type === "subsubcategory") {
-      setSelectedSubSubCategory(value);
-      if (value) params.set("sub_subcategory_id", value);
-      else params.delete("sub_subcategory_id");
+    if (type === "symbol") {
+      setSelectedSymbol(value);
+      if (value) params.set("symbol", value);
+      else params.delete("symbol");
     } else if (type === "brand") {
       setSelectedBrand(value);
       if (value) params.set("brand_id", value);
@@ -181,15 +153,11 @@ function RenameProductContent() {
   };
 
   const handleClearFilters = () => {
-    setSelectedCategory("");
-    setSelectedSubCategory("");
-    setSelectedSubSubCategory("");
+    setSelectedSymbol("");
     setSelectedBrand("");
     setSearch("");
     if (typeof window !== "undefined") {
-      sessionStorage.removeItem("rename_prod_filter_cat");
-      sessionStorage.removeItem("rename_prod_filter_sub");
-      sessionStorage.removeItem("rename_prod_filter_subsub");
+      sessionStorage.removeItem("rename_prod_filter_symbol");
       sessionStorage.removeItem("rename_prod_filter_brand");
       sessionStorage.removeItem("rename_prod_filter_search");
     }
@@ -211,46 +179,57 @@ function RenameProductContent() {
       .select(`id, name, sku, brand_id, product_images(image_url)`, {
         count: "exact",
       });
-    if (selectedCategory) query = query.eq("category_id", selectedCategory);
-    if (selectedSubCategory)
-      query = query.eq("subcategory_id", selectedSubCategory);
-    if (selectedSubSubCategory)
-      query = query.eq("sub_subcategory_id", selectedSubSubCategory);
     if (selectedBrand) query = query.eq("brand_id", selectedBrand);
     if (search) query = query.or(`name.ilike.%${search}%,sku.ilike.%${search}%`);
 
-    const { data, count, error } = await query
+    if (!selectedSymbol) {
+      // Standard server-side pagination when no symbol filter is active
+      const { data, count, error } = await query
+        .order("id", { ascending: true })
+        .range((page - 1) * pageSize, page * pageSize - 1);
+
+      if (error) {
+        console.error(error);
+        toast.error("Failed to load products");
+      } else {
+        setProducts((data || []) as Product[]);
+        setTotalCount(count || 0);
+      }
+      setLoading(false);
+      return;
+    }
+
+    // When Symbol filter is active (e.g., "none", "has_symbols", ".", "@", "!", "$"),
+    // fetch matching rows and filter accurately by symbols before paginating
+    const { data, error } = await query
       .order("id", { ascending: true })
-      .range((page - 1) * pageSize, page * pageSize - 1);
+      .limit(5000);
 
     if (error) {
       console.error(error);
       toast.error("Failed to load products");
-    } else {
-      setProducts((data || []) as Product[]);
-      setTotalCount(count || 0);
+      setLoading(false);
+      return;
     }
+
+    const allRows = (data || []) as Product[];
+    const filtered = allRows.filter((p) => {
+      const syms = extractSymbols(p.name);
+      if (selectedSymbol === "none") return syms.length === 0;
+      if (selectedSymbol === "has_symbols") return syms.length > 0;
+      return syms.includes(selectedSymbol);
+    });
+
+    setTotalCount(filtered.length);
+    setProducts(filtered.slice((page - 1) * pageSize, page * pageSize));
     setLoading(false);
-  }, [
-    selectedCategory,
-    selectedSubCategory,
-    selectedSubSubCategory,
-    selectedBrand,
-    search,
-    page,
-  ]);
+  }, [selectedBrand, selectedSymbol, search, page]);
 
   useEffect(() => {
     fetchProducts();
   }, [fetchProducts]);
 
   useEffect(() => {
-    supabase
-      .from("categories")
-      .select("*")
-      .order("priority")
-      .then(({ data }) => setCategories(data || []));
-
     supabase
       .from("brands")
       .select("id, name_en")
@@ -263,30 +242,6 @@ function RenameProductContent() {
         setBrandMap(map);
       });
   }, []);
-
-  useEffect(() => {
-    if (selectedCategory) {
-      supabase
-        .from("subcategories")
-        .select("*")
-        .eq("category_id", selectedCategory)
-        .then(({ data }) => setSubCategories(data || []));
-    } else {
-      setSubCategories([]);
-    }
-  }, [selectedCategory]);
-
-  useEffect(() => {
-    if (selectedSubCategory) {
-      supabase
-        .from("sub_subcategories")
-        .select("*")
-        .eq("subcategory_id", selectedSubCategory)
-        .then(({ data }) => setSubSubCategories(data || []));
-    } else {
-      setSubSubCategories([]);
-    }
-  }, [selectedSubCategory]);
 
   // Fetch ALL matching products across the entire database whenever brandPartToReplace changes in modal
   useEffect(() => {
@@ -366,18 +321,6 @@ function RenameProductContent() {
     setIsModalOpen(true);
   };
 
-  const openBulkRenameModal = () => {
-    const prefillBrand =
-      selectedBrand && brandMap[Number(selectedBrand)]
-        ? brandMap[Number(selectedBrand)].name_en
-        : "";
-    setSelectedProduct(null);
-    setModalMode("bulk");
-    setBrandPartToReplace(prefillBrand);
-    setNewBrandPart(prefillBrand);
-    setIsModalOpen(true);
-  };
-
   const toggleSelectProduct = (id: number) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -442,14 +385,10 @@ function RenameProductContent() {
         console.error("Product rename failed:", error);
         toast.error("Failed to rename product");
       } else {
-        setProducts((prev) =>
-          prev.map((p) =>
-            p.id === selectedProduct.id ? { ...p, name: updatedName } : p
-          )
-        );
         fetch("/api/storefront-cache", { method: "POST" }).catch(() => {});
         toast.success("Product name saved");
         setIsModalOpen(false);
+        fetchProducts();
       }
       setSaving(false);
       return;
@@ -465,7 +404,6 @@ function RenameProductContent() {
     setSaving(true);
     let successCount = 0;
     let failCount = 0;
-    const updatedMap = new Map<number, string>();
 
     const chunkSize = 10;
     for (let i = 0; i < toUpdate.length; i += chunkSize) {
@@ -491,17 +429,11 @@ function RenameProductContent() {
           console.error(`Failed to update product ${r.id}:`, r.error);
         } else {
           successCount++;
-          updatedMap.set(r.id, r.nextName);
         }
       }
     }
 
     if (successCount > 0) {
-      setProducts((prev) =>
-        prev.map((p) =>
-          updatedMap.has(p.id) ? { ...p, name: updatedMap.get(p.id)! } : p
-        )
-      );
       fetch("/api/storefront-cache", { method: "POST" }).catch(() => {});
       toast.success(
         `Renamed ${successCount} product${successCount === 1 ? "" : "s"}${
@@ -509,6 +441,7 @@ function RenameProductContent() {
         }`
       );
       setIsModalOpen(false);
+      fetchProducts();
     } else {
       toast.error("Failed to rename selected products");
     }
@@ -516,48 +449,32 @@ function RenameProductContent() {
   };
 
   const totalPages = Math.ceil(totalCount / pageSize);
-  const hasActiveFilters = !!(
-    selectedCategory ||
-    selectedSubCategory ||
-    selectedSubSubCategory ||
-    selectedBrand ||
-    search
-  );
+  const hasActiveFilters = !!(selectedSymbol || selectedBrand || search);
 
   return (
     <div className="min-h-screen bg-[#FBFBFC] p-6 md:p-12 text-[#2b2652] selection:bg-[#c4a174] selection:text-white">
       <Toaster position="top-right" />
       <div className="max-w-7xl mx-auto space-y-12">
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-8">
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-[2px] bg-[#c4a174]" />
-              <span className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400">
-                Rename Names
-              </span>
-            </div>
-            <h1 className="text-5xl md:text-6xl font-black tracking-tighter uppercase leading-none">
-              Product <span className="text-[#c4a174] italic">Name</span>
-            </h1>
-            <p className="text-slate-400 font-medium text-sm">
-              Rename only the brand part inside a single product or across all matching products at once.
-            </p>
+        {/* Header Section (No top Bulk Rename button) */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-[2px] bg-[#c4a174]" />
+            <span className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400">
+              Rename Items
+            </span>
           </div>
-
-          <button
-            onClick={openBulkRenameModal}
-            className="px-8 py-5 bg-[#2b2652] text-[#c4a174] text-[10px] font-black uppercase tracking-widest rounded-2xl shadow-2xl shadow-[#2b2652]/20 hover:bg-[#c4a174] hover:text-[#2b2652] transition-all active:scale-95 flex items-center gap-3 self-start md:self-auto"
-          >
-            <Layers size={16} />
-            Bulk Rename Brand
-          </button>
+          <h1 className="text-5xl md:text-6xl font-black tracking-tighter uppercase leading-none">
+            Rename <span className="text-[#c4a174] italic">Products Name</span>
+          </h1>
+          <p className="text-slate-400 font-medium text-sm">
+            Rename only the brand part inside a product or across all matching products from the Rename popup.
+          </p>
         </div>
 
-        {/* Filters Panel (No Visibility filter) */}
+        {/* Filters Panel: Search + Symbols Filter + All Brands Filter ONLY */}
         <div className="bg-white p-4 rounded-[3rem] shadow-2xl shadow-[#2b2652]/5 border border-slate-50">
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
-            <div className="relative group flex-1">
+            <div className="relative group flex-[2]">
               <Search
                 className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-[#c4a174] transition-colors"
                 size={18}
@@ -571,21 +488,25 @@ function RenameProductContent() {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 flex-[2]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-[1.5]">
+              {/* Symbols Filter */}
               <div className="relative">
                 <select
-                  value={selectedCategory}
-                  onChange={(e) =>
-                    handleFilterChange("category", e.target.value)
-                  }
-                  className="w-full px-8 py-5 bg-slate-50/50 border-none rounded-[2rem] outline-none font-black text-[10px] uppercase tracking-widest text-[#2b2652]/60 appearance-none cursor-pointer transition-all hover:bg-slate-50"
+                  value={selectedSymbol}
+                  onChange={(e) => handleFilterChange("symbol", e.target.value)}
+                  className="w-full px-8 py-5 bg-slate-50/50 border-none rounded-[2rem] outline-none font-black text-[10px] uppercase tracking-widest text-[#2b2652]/70 appearance-none cursor-pointer transition-all hover:bg-slate-50"
                 >
-                  <option value="">Category</option>
-                  {categories.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.name}
-                    </option>
-                  ))}
+                  <option value="">All Symbols</option>
+                  <option value="none">None (No Symbols)</option>
+                  <option value="has_symbols">Has Symbols</option>
+                  <option value=".">Symbol: .</option>
+                  <option value="@">Symbol: @</option>
+                  <option value="!">Symbol: !</option>
+                  <option value="$">Symbol: $</option>
+                  <option value="(">Symbol: (</option>
+                  <option value=")">Symbol: )</option>
+                  <option value="&">Symbol: &amp;</option>
+                  <option value="-">Symbol: -</option>
                 </select>
                 <ChevronDown
                   size={14}
@@ -593,55 +514,12 @@ function RenameProductContent() {
                 />
               </div>
 
-              <div className="relative">
-                <select
-                  value={selectedSubCategory}
-                  disabled={!subCategories.length}
-                  onChange={(e) =>
-                    handleFilterChange("subcategory", e.target.value)
-                  }
-                  className="w-full px-8 py-5 bg-slate-50/50 border-none rounded-[2rem] outline-none font-black text-[10px] uppercase tracking-widest text-[#2b2652]/60 appearance-none cursor-pointer disabled:opacity-30 transition-all hover:bg-slate-50"
-                >
-                  <option value="">Sub-Category</option>
-                  {subCategories.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  size={14}
-                  className="absolute right-6 top-1/2 -translate-y-1/2 text-[#c4a174] pointer-events-none"
-                />
-              </div>
-
-              <div className="relative">
-                <select
-                  value={selectedSubSubCategory}
-                  disabled={!subSubCategories.length}
-                  onChange={(e) =>
-                    handleFilterChange("subsubcategory", e.target.value)
-                  }
-                  className="w-full px-8 py-5 bg-slate-50/50 border-none rounded-[2rem] outline-none font-black text-[10px] uppercase tracking-widest text-[#2b2652]/60 appearance-none cursor-pointer disabled:opacity-30 transition-all hover:bg-slate-50"
-                >
-                  <option value="">Deep Category</option>
-                  {subSubCategories.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  size={14}
-                  className="absolute right-6 top-1/2 -translate-y-1/2 text-[#c4a174] pointer-events-none"
-                />
-              </div>
-
+              {/* All Brands Filter */}
               <div className="relative">
                 <select
                   value={selectedBrand}
                   onChange={(e) => handleFilterChange("brand", e.target.value)}
-                  className="w-full px-8 py-5 bg-slate-50/50 border-none rounded-[2rem] outline-none font-black text-[10px] uppercase tracking-widest text-[#2b2652]/60 appearance-none cursor-pointer transition-all hover:bg-slate-50"
+                  className="w-full px-8 py-5 bg-slate-50/50 border-none rounded-[2rem] outline-none font-black text-[10px] uppercase tracking-widest text-[#2b2652]/70 appearance-none cursor-pointer transition-all hover:bg-slate-50"
                 >
                   <option value="">All Brands</option>
                   {brands.map((b) => (
@@ -816,8 +694,8 @@ function RenameProductContent() {
         )}
       </div>
 
-      {/* UNIFIED SINGLE + BULK RENAME POPUP */}
-      {isModalOpen && (
+      {/* UNIFIED SINGLE + ALL MATCHING RENAME POPUP */}
+      {isModalOpen && selectedProduct && (
         <div className="fixed inset-0 bg-[#2b2652]/55 backdrop-blur-xl flex items-center justify-center z-50 p-4 md:p-6">
           <div className="bg-white border border-white/20 rounded-[2.5rem] w-full max-w-2xl max-h-[90vh] flex flex-col shadow-[0_30px_100px_-20px_rgba(43,38,82,0.4)] overflow-hidden animate-in fade-in zoom-in duration-300">
             {/* Modal Header */}
@@ -825,7 +703,7 @@ function RenameProductContent() {
               <div>
                 <h3 className="text-[10px] font-black text-[#2b2652] uppercase tracking-[0.35em]">
                   {modalMode === "bulk"
-                    ? "Bulk Rename Brand Across Products"
+                    ? "Rename Brand Across All Matching Products"
                     : "Rename Brand Part in Product"}
                 </h3>
                 <p className="text-[11px] text-slate-400 font-medium mt-1">
@@ -842,38 +720,6 @@ function RenameProductContent() {
 
             {/* Modal Scrollable Body */}
             <div className="p-8 space-y-6 overflow-y-auto flex-1">
-              {/* Quick Brand Picker (in Bulk mode) */}
-              {modalMode === "bulk" && brands.length > 0 && (
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] ml-1">
-                    Quick Pick Existing Brand
-                  </label>
-                  <div className="relative">
-                    <select
-                      value=""
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          setBrandPartToReplace(e.target.value);
-                          setNewBrandPart(e.target.value);
-                        }
-                      }}
-                      className="w-full h-12 px-5 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-black text-[11px] uppercase tracking-widest text-[#2b2652] appearance-none cursor-pointer"
-                    >
-                      <option value="">Select a brand to find products...</option>
-                      {brands.map((b) => (
-                        <option key={b.id} value={b.name_en}>
-                          {b.name_en}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      size={14}
-                      className="absolute right-5 top-1/2 -translate-y-1/2 text-[#c4a174] pointer-events-none"
-                    />
-                  </div>
-                </div>
-              )}
-
               {/* Inputs Row */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -915,38 +761,36 @@ function RenameProductContent() {
                 </div>
               </div>
 
-              {/* Scope Switcher (when opened from a single product row) */}
-              {selectedProduct && (
-                <div className="grid grid-cols-2 gap-3 p-1.5 rounded-2xl bg-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setModalMode("single")}
-                    className={`py-3 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                      modalMode === "single"
-                        ? "bg-[#2b2652] text-[#c4a174] shadow-md"
-                        : "text-slate-500 hover:text-[#2b2652]"
-                    }`}
-                  >
-                    Only This Product
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModalMode("bulk")}
-                    className={`py-3 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${
-                      modalMode === "bulk"
-                        ? "bg-[#2b2652] text-[#c4a174] shadow-md"
-                        : "text-slate-500 hover:text-[#2b2652]"
-                    }`}
-                  >
-                    <Layers size={13} />
-                    All Matching (
-                    {loadingMatches ? "..." : matchingProducts.length})
-                  </button>
-                </div>
-              )}
+              {/* Scope Switcher */}
+              <div className="grid grid-cols-2 gap-3 p-1.5 rounded-2xl bg-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setModalMode("single")}
+                  className={`py-3 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                    modalMode === "single"
+                      ? "bg-[#2b2652] text-[#c4a174] shadow-md"
+                      : "text-slate-500 hover:text-[#2b2652]"
+                  }`}
+                >
+                  Only This Product
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalMode("bulk")}
+                  className={`py-3 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${
+                    modalMode === "bulk"
+                      ? "bg-[#2b2652] text-[#c4a174] shadow-md"
+                      : "text-slate-500 hover:text-[#2b2652]"
+                  }`}
+                >
+                  <Layers size={13} />
+                  All Matching (
+                  {loadingMatches ? "..." : matchingProducts.length})
+                </button>
+              </div>
 
               {/* SINGLE MODE PREVIEW */}
-              {modalMode === "single" && selectedProduct && (
+              {modalMode === "single" && (
                 <div className="space-y-3">
                   {brandPartToReplace.trim() && !singleTargetMatches && (
                     <p className="text-[11px] font-bold text-red-500">
@@ -998,7 +842,7 @@ function RenameProductContent() {
                       </div>
                     ) : !brandPartToReplace.trim() ? (
                       <div className="py-12 text-center text-[11px] font-bold uppercase tracking-widest text-slate-400">
-                        Type or pick a brand name above to see all matching products
+                        Enter a brand name above to see all matching products
                       </div>
                     ) : matchingProducts.length === 0 ? (
                       <div className="py-12 text-center text-[11px] font-bold uppercase tracking-widest text-slate-400">

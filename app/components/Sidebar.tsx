@@ -49,11 +49,11 @@ export default function Sidebar({ role }: SidebarProps) {
       ],
     },
     {
-      label: "Rename Names",
+      label: "Rename Items",
       icon: <Tag size={16} />,
       subMenu: [
-        { label: "Brands Name", href: "/rename-brand" },
-        { label: "Product Name", href: "/rename-product" },
+        { label: "Rename Brands Name", href: "/rename-brand" },
+        { label: "Rename Products Name", href: "/rename-product" },
       ],
     },
 { label: "Coupons", href: "/coupons", icon: <Ticket size={16} /> },
